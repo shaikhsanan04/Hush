@@ -1,5 +1,7 @@
 """Configuration constants for cleanaudio processor."""
 
+import os
+from pathlib import Path
 from typing import Set
 
 # Limits
@@ -41,6 +43,23 @@ CANDIDATE_SEPARATION_MODELS = [
     "model_bs_roformer_ep_317_sdr_12.9755.ckpt",  # BS-Roformer Viperx (highest SDR, GPU recommended)
     "UVR-MDX-NET-Voc_FT.onnx",                     # MDX-Net Vocal Fine-Tuned (fast ONNX, lightweight)
 ]
+
+# BandIt v2 3-stem cinematic separation (speech, music, sfx)
+BANDIT_SAMPLE_RATE: int = 48000
+BANDIT_CHUNK_SECONDS: float = 8.0
+BANDIT_OVERLAP_SECONDS: float = 1.0
+BANDIT_CKPT_FILENAME: str = "bandit_v2_multi.ckpt"
+BANDIT_CKPT_URL: str = (
+    "https://huggingface.co/noblebarkrr/mvsepless_resources/resolve/main/bandit_v2/bandit_v2_multi.ckpt"
+)
+
+
+def get_model_cache_dir() -> Path:
+    """Returns directory for cached separation checkpoints."""
+    env_dir = os.getenv("CLEANAUDIO_MODEL_DIR")
+    if env_dir:
+        return Path(env_dir).expanduser().resolve()
+    return (Path.home() / ".cache" / "cleanaudio" / "models").resolve()
 
 # Chunking for long audio to bound memory usage
 # Audio longer than CHUNK_THRESHOLD_SECONDS will be processed in overlapping chunks

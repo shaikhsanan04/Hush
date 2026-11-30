@@ -22,10 +22,10 @@ from .audio_ops import (
     verify_not_silent,
 )
 from .classifier import classify_speech_segments
-from .config import DEFAULT_SEPARATION_MODEL, TARGET_SAMPLE_RATE
+from .config import DEFAULT_SEPARATION_MODEL, SILENCE_THRESHOLD_AMPLITUDE, TARGET_SAMPLE_RATE
 from .exceptions import NoAudioLeft, ProcessorError
 from .prober import MediaInfo, probe_media
-from .separator import separate_stems
+from .separator import separate_cinematic_stems, separate_stems
 
 logger = logging.getLogger(__name__)
 
@@ -74,12 +74,14 @@ def process_media(
     Executes the pure-Python audio cleaning pipeline:
     1. Probes file with ffprobe, rejects if duration > 1500s or no audio stream.
     2. Extracts audio to 44.1 kHz stereo WAV with ffmpeg.
-    3. Separates vocal and instrumental stems using audio-separator (chunked for memory bounds).
-    4. Classifies vocals into speech vs singing using inaSpeechSegmenter; builds speech-only track with 50ms crossfades.
+    3. Separates audio into 3 cinematic stems (speech, music, sfx) using BandIt v2
+       so ASMR / sound effects are preserved independently of music.
+    4. When only one of 'instrumental' or 'vocals' is removed, splits the music stem
+       into singing vs. instrumental backing using audio-separator (Kim_Vocal_2).
     5. Builds requested output:
-       - remove instrumental only -> vocal stem (speech + singing)
-       - remove vocals (singing) only -> instrumental stem + speech-only vocal track
-       - remove both -> speech-only vocal track
+       - remove instrumental only -> speech + sfx + singing vocals (no instrumental music)
+       - remove vocals (singing) only -> speech + sfx + instrumental music (no singing)
+       - remove both -> speech + sfx (no music or singing)
        - Loudness-normalizes result via ffmpeg loudnorm.
     6. Muxes into original video with -c:v copy if video, or encodes to audio format if audio.
     7. Emits progress callbacks ('preparing', 'removing_music', 'finishing').
@@ -122,63 +124,72 @@ def process_media(
         extract_audio_to_wav(media_info.path, raw_wav)
         report("preparing", 20)
 
-        # Stage: Removing Music / Stem Separation
+        # Stage: Removing Music / 3-Stem Cinematic Separation (Speech, Music, SFX)
         report("removing_music", 20)
-        vocal_stem_wav, inst_stem_wav = separate_stems(
+        speech_wav, music_wav, sfx_wav = separate_cinematic_stems(
             audio_wav_path=raw_wav,
             temp_dir=job_temp_dir,
-            model_name=separation_model,
             progress_callback=report,
         )
 
-        # Stage: Purge residual bleed between separated stems
-        report("removing_music", 60)
-        vocal_raw, sr = load_audio(vocal_stem_wav)
-        inst_raw, _ = load_audio(inst_stem_wav)
+        # Stage: Clean residual music bleed from speech while preserving ASMR/SFX untouched
+        report("removing_music", 56)
+        speech_raw, sr = load_audio(speech_wav)
+        music_raw, _ = load_audio(music_wav)
+        sfx_raw, _ = load_audio(sfx_wav)
 
-        # Clean vocal stem (purges residual music in pauses while preserving 99%+ vocal brilliance)
-        vocal_clean = suppress_instrumental_bleed(vocal_raw, inst_raw, sr)
-        save_audio(vocal_clean, vocal_stem_wav, sr)
-
-        # Clean instrumental stem (purges singer vocal bleed, breaths, and vocal reverb)
-        inst_clean = suppress_vocal_bleed(inst_raw, vocal_clean, sr)
-        save_audio(inst_clean, inst_stem_wav, sr)
+        speech_clean = suppress_instrumental_bleed(speech_raw, music_raw, sr)
+        speech_and_sfx = mix_stems(speech_clean, sfx_raw)
 
         remove_inst = "instrumental" in removals
         remove_singing = "vocals" in removals
 
-        speech_only_audio: Optional[np.ndarray] = None
-
         if remove_inst and remove_singing:
-            # When removing both, classify vocal stem to isolate pure speech dialogue
-            report("removing_music", 65)
-            speech_intervals = classify_speech_segments(vocal_stem_wav)
-            report("removing_music", 72)
-            speech_only_audio = apply_speech_mask(
-                vocal_audio=vocal_clean,
-                speech_intervals=speech_intervals,
-                sample_rate=sr,
-                original_audio=None,
-                comfort_blend=0.0,
-            )
+            # Remove both instrumental music and singing -> keep speech + SFX/ASMR
             report("removing_music", 75)
+            result_audio = speech_and_sfx
+        else:
+            # Split the music stem into singing vs instrumental only when needed
+            music_peak = float(np.max(np.abs(music_raw))) if music_raw.size else 0.0
+            music_rms = float(np.sqrt(np.mean(music_raw ** 2))) if music_raw.size else 0.0
+
+            if music_peak < SILENCE_THRESHOLD_AMPLITUDE or music_rms < SILENCE_THRESHOLD_AMPLITUDE:
+                m_voc_clean = np.zeros_like(music_raw)
+                m_inst_clean = np.zeros_like(music_raw)
+            else:
+                def report_music_split(stage: str, pct: int) -> None:
+                    # Remap separate_stems 20..60 into 58..75
+                    mapped = int(58 + max(0, min(40, pct - 20)) * 17 / 40)
+                    report(stage, mapped)
+
+                m_voc_wav, m_inst_wav = separate_stems(
+                    audio_wav_path=music_wav,
+                    temp_dir=job_temp_dir / "music_split",
+                    model_name=separation_model,
+                    progress_callback=report_music_split,
+                )
+                m_voc_raw, _ = load_audio(m_voc_wav)
+                m_inst_raw, _ = load_audio(m_inst_wav)
+
+                m_voc_clean = suppress_instrumental_bleed(m_voc_raw, m_inst_raw, sr)
+                if not remove_inst and remove_singing:
+                    m_inst_clean = suppress_vocal_bleed(m_inst_raw, m_voc_clean, sr)
+                else:
+                    m_inst_clean = m_inst_raw
+
+            report("removing_music", 75)
+
+            if remove_inst and not remove_singing:
+                # Keep speech + SFX/ASMR + singing vocals (no instrumental music)
+                result_audio = mix_stems(speech_and_sfx, m_voc_clean)
+            elif not remove_inst and remove_singing:
+                # Keep speech + SFX/ASMR + instrumental music (no singing)
+                result_audio = mix_stems(speech_and_sfx, m_inst_clean)
+            else:
+                raise ProcessorError("No stems selected for removal.")
 
         # Stage: Finishing
         report("finishing", 76)
-
-        # Build output based on combination of selections:
-        # - remove "instrumental" only -> vocal stem (pure vocals / speech + singing)
-        # - remove "vocals" (singing) only -> clean instrumental stem (pure music, zero singer voice)
-        # - remove both -> speech-only vocal track (spoken dialogue, zero music or singing)
-        if remove_inst and not remove_singing:
-            result_audio = vocal_clean
-        elif not remove_inst and remove_singing:
-            result_audio = inst_clean
-        elif remove_inst and remove_singing:
-            assert speech_only_audio is not None
-            result_audio = speech_only_audio
-        else:
-            raise ProcessorError("No stems selected for removal.")
 
         report("finishing", 82)
 

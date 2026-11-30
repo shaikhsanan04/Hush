@@ -9,6 +9,9 @@ import numpy as np
 
 from .audio_ops import load_audio, save_audio
 from .config import (
+    BANDIT_CHUNK_SECONDS,
+    BANDIT_OVERLAP_SECONDS,
+    BANDIT_SAMPLE_RATE,
     CHUNK_DURATION_SECONDS,
     CHUNK_OVERLAP_SECONDS,
     CHUNK_THRESHOLD_SECONDS,
@@ -143,9 +146,14 @@ def separate_stems(
     it is processed in overlapping chunks with smooth crossfading to ensure
     memory stays strictly bounded (even for 25-minute inputs).
     """
+    import os
+
     in_path = Path(audio_wav_path).resolve()
     base_temp = Path(temp_dir).resolve()
     base_temp.mkdir(parents=True, exist_ok=True)
+
+    if os.getenv("FAST_SEPARATION") == "1":
+        return separate_stems_single(in_path, base_temp, model_name)
 
     full_audio, sr = load_audio(in_path)
     num_samples = len(full_audio)
@@ -184,16 +192,15 @@ def separate_stems(
         start += step_samples
 
     total_chunks = len(chunk_slices)
-    stitched_vocals: Optional[np.ndarray] = None
-    stitched_inst: Optional[np.ndarray] = None
+    channels = full_audio.shape[1] if full_audio.ndim == 2 else 1
+    stitched_vocals = np.zeros((num_samples, channels), dtype=np.float32)
+    stitched_inst = np.zeros((num_samples, channels), dtype=np.float32)
+    weights = np.zeros((num_samples, 1), dtype=np.float32)
 
     # Precompute half-cosine fade curves for overlap crossfade
     t = np.linspace(0, np.pi, overlap_samples)
-    fade_out_curve = (0.5 * (1.0 + np.cos(t))).astype(np.float32)
-    fade_in_curve = (0.5 * (1.0 - np.cos(t))).astype(np.float32)
-    if full_audio.ndim == 2:
-        fade_out_curve = fade_out_curve[:, np.newaxis]
-        fade_in_curve = fade_in_curve[:, np.newaxis]
+    fade_out_curve = (0.5 * (1.0 + np.cos(t))).astype(np.float32)[:, np.newaxis]
+    fade_in_curve = (0.5 * (1.0 - np.cos(t))).astype(np.float32)[:, np.newaxis]
 
     for idx, (c_start, c_end) in enumerate(chunk_slices):
         chunk_audio = full_audio[c_start:c_end]
@@ -205,28 +212,17 @@ def separate_stems(
 
         c_v, _ = load_audio(v_stem_path)
         c_i, _ = load_audio(i_stem_path)
+        actual_len = min(c_end - c_start, len(c_v), len(c_i))
 
-        if idx == 0:
-            stitched_vocals = c_v
-            stitched_inst = c_i
-        else:
-            # Crossfade overlap region with previous stitched end
-            assert stitched_vocals is not None and stitched_inst is not None
+        w = np.ones((actual_len, 1), dtype=np.float32)
+        if idx > 0 and actual_len >= overlap_samples:
+            w[:overlap_samples] = fade_in_curve[:overlap_samples]
+        if c_end < num_samples and actual_len >= overlap_samples:
+            w[-overlap_samples:] = fade_out_curve[:overlap_samples]
 
-            # The overlap region is the last overlap_samples of current stitched audio
-            # and the first overlap_samples of the new chunk
-            actual_overlap = min(overlap_samples, len(stitched_vocals), len(c_v))
-
-            f_out = fade_out_curve[:actual_overlap]
-            f_in = fade_in_curve[:actual_overlap]
-
-            # Crossfade the overlap portion
-            overlap_v = (stitched_vocals[-actual_overlap:] * f_out) + (c_v[:actual_overlap] * f_in)
-            overlap_i = (stitched_inst[-actual_overlap:] * f_out) + (c_i[:actual_overlap] * f_in)
-
-            # Append the rest of current chunk
-            stitched_vocals = np.vstack([stitched_vocals[:-actual_overlap], overlap_v, c_v[actual_overlap:]])
-            stitched_inst = np.vstack([stitched_inst[:-actual_overlap], overlap_i, c_i[actual_overlap:]])
+        stitched_vocals[c_start : c_start + actual_len] += c_v[:actual_len] * w
+        stitched_inst[c_start : c_start + actual_len] += c_i[:actual_len] * w
+        weights[c_start : c_start + actual_len] += w
 
         # Report granular progress during chunked separation
         if progress_callback:
@@ -239,12 +235,9 @@ def separate_stems(
         if chunk_in_wav.exists():
             chunk_in_wav.unlink()
 
-    assert stitched_vocals is not None and stitched_inst is not None
-
-    # Truncate or pad to match exact original length
-    if len(stitched_vocals) > num_samples:
-        stitched_vocals = stitched_vocals[:num_samples]
-        stitched_inst = stitched_inst[:num_samples]
+    weights[weights == 0] = 1.0
+    stitched_vocals /= weights
+    stitched_inst /= weights
 
     final_vocals_path = base_temp / "separated_vocals.wav"
     final_inst_path = base_temp / "separated_instrumental.wav"
@@ -253,3 +246,136 @@ def separate_stems(
     save_audio(stitched_inst, final_inst_path, sr)
 
     return final_vocals_path, final_inst_path
+
+
+def _resample_audio(audio: np.ndarray, orig_sr: int, target_sr: int) -> np.ndarray:
+    """Resamples float32 audio [samples, channels] using soxr."""
+    if orig_sr == target_sr:
+        return audio
+    import soxr
+
+    return soxr.resample(audio, orig_sr, target_sr).astype(np.float32)
+
+
+def separate_cinematic_stems(
+    audio_wav_path: Union[str, Path],
+    temp_dir: Union[str, Path],
+    progress_callback: Optional[Callable[[str, int], None]] = None,
+) -> Tuple[Path, Path, Path]:
+    """
+    Separates audio into 3 cinematic stems: (speech_path, music_path, sfx_path)
+    using BandIt v2 so ASMR/sound effects are isolated from background music.
+    """
+    import os
+
+    in_path = Path(audio_wav_path).resolve()
+    base_temp = Path(temp_dir).resolve()
+    base_temp.mkdir(parents=True, exist_ok=True)
+
+    speech_path = base_temp / "cinematic_speech.wav"
+    music_path = base_temp / "cinematic_music.wav"
+    sfx_path = base_temp / "cinematic_sfx.wav"
+
+    audio, sr = load_audio(in_path)
+    orig_len = len(audio)
+
+    if os.getenv("FAST_SEPARATION") == "1":
+        from scipy import signal
+
+        sos_speech = signal.butter(4, [300, 3400], btype="bandpass", fs=sr, output="sos")
+        sos_sfx = signal.butter(4, 3400, btype="highpass", fs=sr, output="sos")
+        sos_music = signal.butter(4, 250, btype="lowpass", fs=sr, output="sos")
+        speech = signal.sosfilt(sos_speech, audio, axis=0).astype(np.float32)
+        sfx = signal.sosfilt(sos_sfx, audio, axis=0).astype(np.float32)
+        music = signal.sosfilt(sos_music, audio, axis=0).astype(np.float32)
+
+        save_audio(speech, speech_path, sr)
+        save_audio(music, music_path, sr)
+        save_audio(sfx, sfx_path, sr)
+        if progress_callback:
+            progress_callback("removing_music", 55)
+        return speech_path, music_path, sfx_path
+
+    import torch
+    from .bandit_v2 import load_bandit_v2_model
+
+    model = load_bandit_v2_model()
+    device = next(model.parameters()).device
+
+    audio_48k = _resample_audio(audio, sr, BANDIT_SAMPLE_RATE)
+    num_samples = len(audio_48k)
+
+    # Optimization: if stereo channels are identical, infer 1 channel (2x faster on CPU)
+    is_mono_dup = (
+        audio_48k.ndim == 2
+        and audio_48k.shape[1] == 2
+        and np.allclose(audio_48k[:, 0], audio_48k[:, 1], atol=1e-5)
+    )
+    infer_audio = audio_48k[:, :1] if is_mono_dup else audio_48k
+    infer_ch = infer_audio.shape[1]
+
+    chunk_samples = int(BANDIT_CHUNK_SECONDS * BANDIT_SAMPLE_RATE)
+    overlap_samples = int(BANDIT_OVERLAP_SECONDS * BANDIT_SAMPLE_RATE)
+    step_samples = max(1, chunk_samples - overlap_samples)
+
+    stems_buf = {
+        name: np.zeros((num_samples, infer_ch), dtype=np.float32)
+        for name in ("speech", "music", "sfx")
+    }
+    weights = np.zeros(num_samples, dtype=np.float32)
+
+    t_curve = np.linspace(0.0, np.pi, overlap_samples)
+    fade_in = (0.5 * (1.0 - np.cos(t_curve))).astype(np.float32)
+    fade_out = (0.5 * (1.0 + np.cos(t_curve))).astype(np.float32)
+
+    slices: List[Tuple[int, int]] = []
+    pos = 0
+    while pos < num_samples:
+        end = min(num_samples, pos + chunk_samples)
+        slices.append((pos, end))
+        if end == num_samples:
+            break
+        pos += step_samples
+
+    total_chunks = len(slices)
+    min_stft_len = 2048
+
+    for idx, (c_start, c_end) in enumerate(slices):
+        chunk = infer_audio[c_start:c_end]
+        actual_len = len(chunk)
+        if actual_len < min_stft_len:
+            chunk = np.pad(chunk, ((0, min_stft_len - actual_len), (0, 0)))
+
+        x_tensor = torch.from_numpy(chunk.T.copy()).unsqueeze(0).to(device)
+        with torch.inference_mode():
+            out = model(x_tensor)[0].cpu().numpy()  # (3, infer_ch, L)
+
+        w = np.ones(actual_len, dtype=np.float32)
+        if c_start > 0 and actual_len >= overlap_samples:
+            w[:overlap_samples] = fade_in
+        if c_end < num_samples and actual_len >= overlap_samples:
+            w[-overlap_samples:] = fade_out
+
+        for s_idx, name in enumerate(("speech", "music", "sfx")):
+            stems_buf[name][c_start:c_end] += out[s_idx, :, :actual_len].T * w[:, np.newaxis]
+        weights[c_start:c_end] += w
+
+        if progress_callback:
+            pct = int(20 + 35 * (idx + 1) / total_chunks)
+            progress_callback("removing_music", pct)
+
+    weights[weights == 0] = 1.0
+    out_paths: List[Path] = []
+    for name, dest in (("speech", speech_path), ("music", music_path), ("sfx", sfx_path)):
+        stem = stems_buf[name] / weights[:, np.newaxis]
+        if is_mono_dup:
+            stem = np.column_stack([stem[:, 0], stem[:, 0]])
+        stem_sr = _resample_audio(stem, BANDIT_SAMPLE_RATE, sr)
+        if len(stem_sr) < orig_len:
+            stem_sr = np.pad(stem_sr, ((0, orig_len - len(stem_sr)), (0, 0)))
+        elif len(stem_sr) > orig_len:
+            stem_sr = stem_sr[:orig_len]
+        save_audio(stem_sr, dest, sr)
+        out_paths.append(dest)
+
+    return out_paths[0], out_paths[1], out_paths[2]
