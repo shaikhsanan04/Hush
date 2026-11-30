@@ -1,0 +1,1079 @@
+---
+import Layout from '../layouts/Layout.astro';
+
+const apiBaseUrl = import.meta.env.PUBLIC_API_URL || "http://localhost:8000";
+---
+
+<Layout title="Hush — Clean Audio">
+  <div class="bg-mesh" aria-hidden="true">
+    <div class="mesh-bloom"></div>
+  </div>
+
+  <main class="app-shell" data-api-url={apiBaseUrl}>
+    <header class="brand-header">
+      <div class="brand-logo" aria-label="Hush">
+        <svg class="logo-mark" width="32" height="32" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="36" height="36" rx="8" fill="#171717" />
+          <rect x="8" y="14" width="3" height="8" rx="1.5" fill="#ffffff" opacity="0.85" />
+          <rect x="13" y="10" width="3" height="16" rx="1.5" fill="#ffffff" />
+          <rect x="18" y="7" width="3" height="22" rx="1.5" fill="#ffffff" />
+          <rect x="23" y="12" width="3" height="12" rx="1.5" fill="#ffffff" opacity="0.9" />
+          <circle cx="28.5" cy="18" r="1.5" fill="#ffffff" opacity="0.8" />
+        </svg>
+        <h1 class="brand-name">Hush</h1>
+      </div>
+    </header>
+
+    <div class="card" id="flow-card">
+      <!-- State 1: Upload Drop Zone -->
+      <section id="state-upload" class="state-view">
+        <div id="drop-zone" class="drop-zone" role="region" aria-label="Audio or video file drop zone">
+          <div class="drop-icon-badge" aria-hidden="true">
+            <svg class="drop-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+          </div>
+          <div class="drop-text-group">
+            <p class="drop-prompt">Drop a video or audio file</p>
+            <p class="drop-subprompt">Up to 25 minutes • 2 GB</p>
+          </div>
+          <button type="button" class="btn-primary" id="btn-choose-file">Choose file</button>
+          <input
+            type="file"
+            id="file-input"
+            class="visually-hidden"
+            accept="video/*,audio/*,.mp4,.mov,.mkv,.webm,.avi,.mp3,.wav,.m4a,.aac,.flac,.ogg"
+          />
+        </div>
+      </section>
+
+      <!-- State 2: Choose Stems to Remove -->
+      <section id="state-choose" class="state-view" hidden>
+        <div class="file-summary">
+          <div class="file-summary-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 18V5l12-2v13" />
+              <circle cx="6" cy="18" r="3" />
+              <circle cx="18" cy="16" r="3" />
+            </svg>
+          </div>
+          <div class="file-summary-text">
+            <p id="selected-file-name" class="file-name"></p>
+            <p id="selected-file-duration" class="file-duration tabular-numbers"></p>
+          </div>
+        </div>
+
+        <div class="checkbox-group">
+          <label class="checkbox-row" for="check-instrumental">
+            <input type="checkbox" id="check-instrumental" class="checkbox-input" />
+            <div class="custom-check-box" aria-hidden="true">
+              <svg class="check-icon" width="10" height="10" viewBox="0 0 12 12" fill="none">
+                <path d="M2 6L4.5 8.5L10 3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </div>
+            <div class="checkbox-content">
+              <span class="checkbox-label">Background music</span>
+              <span class="checkbox-helper">Music with no singing</span>
+            </div>
+          </label>
+
+          <label class="checkbox-row" for="check-vocals">
+            <input type="checkbox" id="check-vocals" class="checkbox-input" />
+            <div class="custom-check-box" aria-hidden="true">
+              <svg class="check-icon" width="10" height="10" viewBox="0 0 12 12" fill="none">
+                <path d="M2 6L4.5 8.5L10 3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </div>
+            <div class="checkbox-content">
+              <span class="checkbox-label">Songs with singing</span>
+              <span class="checkbox-helper">Music with lyrics</span>
+            </div>
+          </label>
+        </div>
+
+        <div class="actions-row">
+          <button type="button" id="btn-remove" class="btn-primary btn-block" disabled>
+            Remove
+          </button>
+        </div>
+      </section>
+
+      <!-- State 3: Working Progress -->
+      <section id="state-working" class="state-view" hidden>
+        <div class="working-content">
+          <div class="status-header">
+            <p id="working-status-text" class="status-text" aria-live="polite">Uploading…</p>
+            <span id="working-percent-text" class="status-percent tabular-numbers">0%</span>
+          </div>
+
+          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div id="progress-bar-fill" class="progress-fill" style="width: 0%"></div>
+          </div>
+
+          <div class="actions-row">
+            <button type="button" id="btn-cancel" class="btn-text">Cancel</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- State 4: Done & Preview -->
+      <section id="state-done" class="state-view" hidden>
+        <div class="done-content">
+          <div class="done-header">
+            <h2 class="done-title">Your file is ready.</h2>
+          </div>
+
+          <div id="preview-container" class="preview-container">
+            <!-- Dynamic audio or video element injected here -->
+          </div>
+
+          <div class="actions-stack">
+            <button type="button" id="btn-download" class="btn-primary btn-block">Download</button>
+            <button type="button" id="btn-start-over" class="btn-text">Start over</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Error State -->
+      <section id="state-error" class="state-view" hidden>
+        <div class="error-content">
+          <div class="error-badge" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+          </div>
+          <p id="error-message-text" class="error-message" role="alert"></p>
+          <button type="button" id="btn-try-again" class="btn-text">Try again</button>
+        </div>
+      </section>
+    </div>
+  </main>
+</Layout>
+
+<style>
+  /* ========================================================================
+     VERCEL MULTI-STOP HERO MESH GRADIENT
+     Source: DESIGN.md (cyan / blue / violet / magenta / amber bloom)
+     ======================================================================== */
+  .bg-mesh {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 480px;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+  }
+
+  .mesh-bloom {
+    position: absolute;
+    width: 640px;
+    height: 400px;
+    top: -140px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: radial-gradient(
+      ellipse at center,
+      rgba(0, 223, 216, 0.12) 0%,
+      rgba(0, 124, 240, 0.10) 25%,
+      rgba(121, 40, 202, 0.08) 50%,
+      rgba(255, 0, 128, 0.05) 70%,
+      transparent 85%
+    );
+    filter: blur(80px);
+  }
+
+  /* ========================================================================
+     APP SHELL & VERCEL MONOCHROME BRAND HEADER
+     ======================================================================== */
+  .app-shell {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: var(--spacing-lg);
+    background-color: var(--color-canvas);
+  }
+
+  .brand-header {
+    margin-bottom: var(--spacing-xl);
+    user-select: none;
+  }
+
+  .brand-logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .logo-mark {
+    display: block;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  }
+
+  .brand-name {
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.6px;
+    color: var(--color-ink);
+    margin: 0;
+  }
+
+  /* ========================================================================
+     VERCEL GEIST CARD (Crisp 1px Hairline on White)
+     ======================================================================== */
+  .card {
+    background-color: var(--color-canvas-elevated);
+    border: 1px solid var(--color-hairline);
+    border-radius: var(--rounded-md);
+    box-shadow: var(--shadow-level-1);
+    padding: var(--spacing-xl);
+    width: 100%;
+    max-width: 460px;
+    box-sizing: border-box;
+    transition: border-color 150ms ease;
+  }
+
+  .state-view {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .state-view[hidden] {
+    display: none !important;
+  }
+
+  /* ========================================================================
+     STATE 1: DROP ZONE
+     ======================================================================== */
+  .drop-zone {
+    border: 1px dashed var(--color-hairline);
+    border-radius: var(--rounded-md);
+    background-color: var(--color-canvas);
+    padding: var(--spacing-2xl) var(--spacing-lg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--spacing-md);
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+
+  .drop-zone:hover {
+    border-color: var(--color-ink);
+    background-color: var(--color-canvas-elevated);
+  }
+
+  .drop-zone.is-dragover {
+    border-color: var(--color-link);
+    background-color: var(--color-link-soft);
+  }
+
+  .drop-icon-badge {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--rounded-sm);
+    background-color: var(--color-canvas-elevated);
+    border: 1px solid var(--color-hairline);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-ink);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  }
+
+  .drop-text-group {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .drop-prompt {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--color-ink);
+    margin: 0;
+    letter-spacing: -0.2px;
+  }
+
+  .drop-subprompt {
+    font-family: var(--font-family-sans);
+    font-size: 12px;
+    color: var(--color-mute);
+    margin: 0;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* ========================================================================
+     STATE 2: CHOOSE STEMS TO REMOVE
+     ======================================================================== */
+  .file-summary {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    padding: 10px 14px;
+    background-color: var(--color-canvas);
+    border: 1px solid var(--color-hairline);
+    border-radius: var(--rounded-sm);
+    margin-bottom: var(--spacing-lg);
+  }
+
+  .file-summary-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--rounded-sm);
+    background-color: var(--color-canvas-elevated);
+    border: 1px solid var(--color-hairline);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-ink);
+    flex-shrink: 0;
+  }
+
+  .file-summary-text {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    overflow: hidden;
+  }
+
+  .file-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--color-ink);
+    word-break: break-all;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin: 0;
+    letter-spacing: -0.15px;
+  }
+
+  .file-duration {
+    font-family: var(--font-family-mono);
+    font-size: 11px;
+    color: var(--color-mute);
+    margin: 0;
+  }
+
+  .checkbox-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+    margin-bottom: var(--spacing-lg);
+  }
+
+  .checkbox-row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--spacing-sm);
+    padding: 12px 14px;
+    border: 1px solid var(--color-hairline);
+    border-radius: var(--rounded-sm);
+    background-color: var(--color-canvas-elevated);
+    cursor: pointer;
+    transition: all 120ms ease;
+    position: relative;
+  }
+
+  .checkbox-row:hover {
+    border-color: var(--color-faint);
+  }
+
+  .checkbox-row:has(.checkbox-input:checked),
+  .checkbox-row.is-checked {
+    border-color: var(--color-ink);
+    background-color: var(--color-canvas);
+  }
+
+  /* Visually hide native checkbox while keeping keyboard accessible */
+  .checkbox-input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+    margin: 0;
+  }
+
+  .custom-check-box {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    border: 1px solid var(--color-faint);
+    background-color: var(--color-canvas-elevated);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 2px;
+    transition: all 120ms ease;
+  }
+
+  .check-icon {
+    opacity: 0;
+    transform: scale(0.6);
+    transition: all 120ms ease;
+  }
+
+  .checkbox-input:checked + .custom-check-box,
+  .checkbox-row.is-checked .custom-check-box {
+    background-color: var(--color-primary);
+    border-color: var(--color-primary);
+  }
+
+  .checkbox-input:checked + .custom-check-box .check-icon,
+  .checkbox-row.is-checked .custom-check-box .check-icon {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .checkbox-input:focus-visible + .custom-check-box {
+    outline: 2px solid var(--color-link);
+    outline-offset: 2px;
+  }
+
+  .checkbox-content {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .checkbox-label {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--color-ink);
+    letter-spacing: -0.2px;
+  }
+
+  .checkbox-helper {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--color-mute);
+  }
+
+  .btn-block {
+    width: 100%;
+  }
+
+  /* ========================================================================
+     STATE 3: WORKING PROGRESS
+     ======================================================================== */
+  .working-content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-md);
+    padding: var(--spacing-xs) 0;
+  }
+
+  .status-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .status-text {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--color-ink);
+    margin: 0;
+    letter-spacing: -0.2px;
+  }
+
+  .status-percent {
+    font-family: var(--font-family-mono);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--color-ink);
+  }
+
+  .progress-track {
+    width: 100%;
+    height: 4px;
+    background-color: var(--color-hairline);
+    border-radius: var(--rounded-full);
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background-color: var(--color-primary);
+    border-radius: var(--rounded-full);
+    transition: width 250ms ease;
+  }
+
+  .actions-row {
+    display: flex;
+    justify-content: center;
+    margin-top: var(--spacing-xs);
+  }
+
+  /* ========================================================================
+     STATE 4: DONE & PREVIEW
+     ======================================================================== */
+  .done-content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-md);
+  }
+
+  .done-header {
+    text-align: center;
+  }
+
+  .done-title {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.4px;
+    color: var(--color-ink);
+    margin: 0;
+  }
+
+  .preview-container {
+    width: 100%;
+    border-radius: var(--rounded-sm);
+    overflow: hidden;
+    background-color: var(--color-canvas);
+    border: 1px solid var(--color-hairline);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .preview-media {
+    width: 100%;
+    max-height: 260px;
+    outline: none;
+    display: block;
+  }
+
+  .actions-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--spacing-xs);
+    margin-top: var(--spacing-xs);
+  }
+
+  /* ========================================================================
+     ERROR STATE
+     ======================================================================== */
+  .error-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: var(--spacing-md);
+    padding: var(--spacing-md) 0;
+  }
+
+  .error-badge {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background-color: #fff0f0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-error);
+  }
+
+  .error-message {
+    font-size: 14px;
+    color: var(--color-ink);
+    margin: 0;
+    max-width: 340px;
+    line-height: 1.5;
+  }
+</style>
+
+<script>
+  // Browser client logic
+  const appShell = document.querySelector<HTMLElement>(".app-shell");
+  const host = window.location.hostname;
+  const fallbackApi = (host === "127.0.0.1" || host === "localhost")
+    ? `${window.location.protocol}//${host}:8000`
+    : "http://localhost:8000";
+  const apiBaseUrl = appShell?.dataset.apiUrl || fallbackApi;
+
+  // Elements
+  const stateUpload = document.getElementById("state-upload")!;
+  const dropZone = document.getElementById("drop-zone")!;
+  const fileInput = document.getElementById("file-input") as HTMLInputElement;
+  const btnChooseFile = document.getElementById("btn-choose-file")!;
+
+  const stateChoose = document.getElementById("state-choose")!;
+  const selectedFileName = document.getElementById("selected-file-name")!;
+  const selectedFileDuration = document.getElementById("selected-file-duration")!;
+  const checkInstrumental = document.getElementById("check-instrumental") as HTMLInputElement;
+  const checkVocals = document.getElementById("check-vocals") as HTMLInputElement;
+  const btnRemove = document.getElementById("btn-remove") as HTMLButtonElement;
+
+  const stateWorking = document.getElementById("state-working")!;
+  const workingStatusText = document.getElementById("working-status-text")!;
+  const workingPercentText = document.getElementById("working-percent-text")!;
+  const progressBarFill = document.getElementById("progress-bar-fill")!;
+  const btnCancel = document.getElementById("btn-cancel")!;
+
+  const stateDone = document.getElementById("state-done")!;
+  const previewContainer = document.getElementById("preview-container")!;
+  const btnDownload = document.getElementById("btn-download")!;
+  const btnStartOver = document.getElementById("btn-start-over")!;
+
+  const stateError = document.getElementById("state-error")!;
+  const errorMessageText = document.getElementById("error-message-text")!;
+  const btnTryAgain = document.getElementById("btn-try-again")!;
+
+  // App state
+  type UIState = "UPLOAD" | "CHOOSE" | "WORKING" | "DONE" | "ERROR";
+  let currentState: UIState = "UPLOAD";
+
+  let currentFile: File | null = null;
+  let currentDuration: number | null = null;
+  let currentJobId: string | null = null;
+  let currentDownloadBlobUrl: string | null = null;
+  let currentDownloadFilename: string = "clean_audio";
+
+  let activeXhr: XMLHttpRequest | null = null;
+  let activeAbortController: AbortController | null = null;
+
+  // Format seconds into MM:SS or HH:MM:SS
+  function formatDuration(seconds: number): string {
+    const s = Math.round(seconds);
+    const hrs = Math.floor(s / 3600);
+    const mins = Math.floor((s % 3600) / 60);
+    const secs = s % 60;
+    const pad = (n: number) => n.toString().padStart(2, "0");
+
+    if (hrs > 0) {
+      return `${hrs}:${pad(mins)}:${pad(secs)}`;
+    }
+    return `${mins}:${pad(secs)}`;
+  }
+
+  // Warn on tab close while job is active
+  function handleBeforeUnload(e: BeforeUnloadEvent): void {
+    if (currentState === "WORKING") {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+  }
+  window.addEventListener("beforeunload", handleBeforeUnload);
+
+  // Switch visible state
+  function setState(newState: UIState): void {
+    currentState = newState;
+    [stateUpload, stateChoose, stateWorking, stateDone, stateError].forEach((el) => {
+      el.hidden = true;
+    });
+
+    switch (newState) {
+      case "UPLOAD":
+        stateUpload.hidden = false;
+        fileInput.value = "";
+        break;
+      case "CHOOSE":
+        stateChoose.hidden = false;
+        break;
+      case "WORKING":
+        stateWorking.hidden = false;
+        break;
+      case "DONE":
+        stateDone.hidden = false;
+        break;
+      case "ERROR":
+        stateError.hidden = false;
+        break;
+    }
+  }
+
+  function showError(message: string): void {
+    errorMessageText.textContent = message;
+    setState("ERROR");
+  }
+
+  // Check audio/video duration using HTMLMediaElement metadata
+  function inspectMediaDuration(file: File): Promise<{ duration: number | null }> {
+    return new Promise((resolve) => {
+      const isVideo = file.type.startsWith("video/") || /\.(mp4|mov|mkv|webm|avi)$/i.test(file.name);
+      const media = document.createElement(isVideo ? "video" : "audio");
+      media.preload = "metadata";
+      const blobUrl = URL.createObjectURL(file);
+      media.src = blobUrl;
+
+      const cleanup = () => {
+        URL.revokeObjectURL(blobUrl);
+        media.removeAttribute("src");
+        media.load();
+      };
+
+      media.onloadedmetadata = () => {
+        const d = media.duration;
+        cleanup();
+        if (Number.isFinite(d)) {
+          resolve({ duration: d });
+        } else {
+          resolve({ duration: null });
+        }
+      };
+
+      media.onerror = () => {
+        cleanup();
+        // Allow backend ffprobe to inspect codecs browser can't decode
+        resolve({ duration: null });
+      };
+    });
+  }
+
+  async function handleFileSelected(file: File): Promise<void> {
+    // 2 GB limit check
+    const MAX_SIZE = 2 * 1024 * 1024 * 1024;
+    if (file.size > MAX_SIZE) {
+      showError("Please choose a file under 2 GB.");
+      return;
+    }
+
+    // Check duration via HTMLMediaElement
+    const { duration } = await inspectMediaDuration(file);
+    if (duration !== null && duration > 1500) {
+      showError("Please choose a file under 25 minutes.");
+      return;
+    }
+
+    currentFile = file;
+    currentDuration = duration;
+
+    selectedFileName.textContent = file.name;
+    selectedFileDuration.textContent = duration !== null ? formatDuration(duration) : "";
+
+    // Reset checkboxes and button state
+    checkInstrumental.checked = false;
+    checkVocals.checked = false;
+    checkInstrumental.closest(".checkbox-row")?.classList.remove("is-checked");
+    checkVocals.closest(".checkbox-row")?.classList.remove("is-checked");
+    btnRemove.disabled = true;
+
+    setState("CHOOSE");
+  }
+
+  // Update "Remove" button enabled status
+  function updateRemoveButtonState(): void {
+    const rowInst = checkInstrumental.closest(".checkbox-row");
+    const rowVoc = checkVocals.closest(".checkbox-row");
+    rowInst?.classList.toggle("is-checked", checkInstrumental.checked);
+    rowVoc?.classList.toggle("is-checked", checkVocals.checked);
+
+    const hasSelection = checkInstrumental.checked || checkVocals.checked;
+    btnRemove.disabled = !hasSelection;
+  }
+  checkInstrumental.addEventListener("change", updateRemoveButtonState);
+  checkVocals.addEventListener("change", updateRemoveButtonState);
+
+  // Choose file button & Drop zone click
+  btnChooseFile.addEventListener("click", () => fileInput.click());
+  dropZone.addEventListener("click", (e) => {
+    if (e.target !== btnChooseFile) {
+      fileInput.click();
+    }
+  });
+
+  fileInput.addEventListener("change", () => {
+    if (fileInput.files && fileInput.files[0]) {
+      handleFileSelected(fileInput.files[0]);
+    }
+  });
+
+  // Drag and drop handlers
+  dropZone.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    dropZone.classList.add("is-dragover");
+  });
+
+  dropZone.addEventListener("dragleave", () => {
+    dropZone.classList.remove("is-dragover");
+  });
+
+  dropZone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dropZone.classList.remove("is-dragover");
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handleFileSelected(e.dataTransfer.files[0]);
+    }
+  });
+
+  // Update Working Progress UI
+  function updateProgress(stageName: string, percent: number): void {
+    const clampedPct = Math.max(0, Math.min(100, Math.round(percent)));
+    progressBarFill.style.width = `${clampedPct}%`;
+    workingPercentText.textContent = `${clampedPct}%`;
+
+    if (stageName === "uploading") {
+      workingStatusText.textContent = "Uploading…";
+    } else if (stageName === "preparing" || stageName === "removing_music") {
+      workingStatusText.textContent = "Removing music…";
+    } else if (stageName === "finishing") {
+      workingStatusText.textContent = "Getting your file ready…";
+    }
+  }
+
+  // Start removal job
+  btnRemove.addEventListener("click", () => {
+    if (!currentFile) return;
+
+    setState("WORKING");
+    updateProgress("uploading", 0);
+
+    const formData = new FormData();
+    formData.append("file", currentFile);
+
+    const removals: string[] = [];
+    if (checkInstrumental.checked) removals.push("instrumental");
+    if (checkVocals.checked) removals.push("vocals");
+    formData.append("remove", removals.join(","));
+
+    // Upload with real progress via XMLHttpRequest
+    const xhr = new XMLHttpRequest();
+    activeXhr = xhr;
+
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) {
+        const pct = (e.loaded / e.total) * 100;
+        updateProgress("uploading", pct);
+      }
+    };
+
+    xhr.onload = () => {
+      activeXhr = null;
+      if (xhr.status === 200) {
+        try {
+          const resp = JSON.parse(xhr.responseText);
+          currentJobId = resp.job_id;
+          updateProgress("removing_music", 20);
+          listenToJobEvents(currentJobId!);
+        } catch {
+          showError("Unable to read server response.");
+        }
+      } else {
+        try {
+          const errData = JSON.parse(xhr.responseText);
+          showError(errData.detail || "Upload failed. Please try again.");
+        } catch {
+          showError("Upload failed. Please try again.");
+        }
+      }
+    };
+
+    xhr.onerror = () => {
+      activeXhr = null;
+      showError("Connection failed. Make sure the backend server is running.");
+    };
+
+    xhr.onabort = () => {
+      activeXhr = null;
+    };
+
+    xhr.open("POST", `${apiBaseUrl}/jobs`);
+    xhr.send(formData);
+  });
+
+  // Listen to SSE Stream
+  async function listenToJobEvents(jobId: string): Promise<void> {
+    const controller = new AbortController();
+    activeAbortController = controller;
+
+    try {
+      const response = await fetch(`${apiBaseUrl}/jobs/${jobId}/events`, {
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        showError("Failed to connect to processing service.");
+        return;
+      }
+
+      if (!response.body) {
+        showError("No response stream received from service.");
+        return;
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (trimmed.startsWith("data:")) {
+            const dataStr = trimmed.slice(5).trim();
+            if (!dataStr) continue;
+
+            try {
+              const event = JSON.parse(dataStr);
+              if (event.stage === "done") {
+                updateProgress("finishing", 100);
+                activeAbortController = null;
+                await loadCleanPreviewAndShowDone(jobId);
+                return;
+              } else if (event.stage === "error") {
+                activeAbortController = null;
+                showError(event.error || "Something went wrong.");
+                return;
+              } else {
+                updateProgress(event.stage, event.percent);
+              }
+            } catch (err) {
+              // Ignore partial parse
+            }
+          }
+        }
+      }
+    } catch (e: any) {
+      if (e?.name !== "AbortError") {
+        showError("Something went wrong.");
+      }
+    } finally {
+      activeAbortController = null;
+    }
+  }
+
+  // Load preview media and show Done State
+  async function loadCleanPreviewAndShowDone(jobId: string): Promise<void> {
+    try {
+      const res = await fetch(`${apiBaseUrl}/jobs/${jobId}/download`);
+
+      if (!res.ok) {
+        showError("Failed to fetch clean audio file. Please try again.");
+        return;
+      }
+
+      // Extract filename from Content-Disposition header if available
+      const disposition = res.headers.get("content-disposition");
+      if (disposition) {
+        const match = disposition.match(/filename\*?=(?:utf-8'')?"?([^";]+)"?/i);
+        if (match && match[1]) {
+          currentDownloadFilename = decodeURIComponent(match[1]);
+        }
+      } else if (currentFile) {
+        const stem = currentFile.name.replace(/\.[^/.]+$/, "");
+        const ext = currentFile.type.startsWith("video/") ? ".mp4" : ".wav";
+        currentDownloadFilename = `${stem}-clean${ext}`;
+      }
+
+      const blob = await res.blob();
+      if (currentDownloadBlobUrl) {
+        URL.revokeObjectURL(currentDownloadBlobUrl);
+      }
+      currentDownloadBlobUrl = URL.createObjectURL(blob);
+
+      // Render player
+      previewContainer.innerHTML = "";
+      const isVideo = currentFile?.type.startsWith("video/") || /\.(mp4|mov|mkv|webm|avi)$/i.test(currentFile?.name || "");
+
+      if (isVideo) {
+        const video = document.createElement("video");
+        video.src = currentDownloadBlobUrl;
+        video.controls = true;
+        video.className = "preview-media";
+        previewContainer.appendChild(video);
+      } else {
+        const audio = document.createElement("audio");
+        audio.src = currentDownloadBlobUrl;
+        audio.controls = true;
+        audio.className = "preview-media";
+        previewContainer.appendChild(audio);
+      }
+
+      setState("DONE");
+    } catch {
+      showError("Failed to prepare file preview. Please try again.");
+    }
+  }
+
+  // Cancel in working state
+  btnCancel.addEventListener("click", () => {
+    if (activeXhr) {
+      activeXhr.abort();
+      activeXhr = null;
+    }
+    if (activeAbortController) {
+      activeAbortController.abort();
+      activeAbortController = null;
+    }
+    if (currentJobId) {
+      fetch(`${apiBaseUrl}/jobs/${currentJobId}`, {
+        method: "DELETE",
+      }).catch(() => {});
+      currentJobId = null;
+    }
+    currentFile = null;
+    setState("UPLOAD");
+  });
+
+  // Download button
+  btnDownload.addEventListener("click", () => {
+    if (!currentDownloadBlobUrl) return;
+    const a = document.createElement("a");
+    a.href = currentDownloadBlobUrl;
+    a.download = currentDownloadFilename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  });
+
+  // Start over button
+  btnStartOver.addEventListener("click", () => {
+    if (currentJobId) {
+      fetch(`${apiBaseUrl}/jobs/${currentJobId}`, {
+        method: "DELETE",
+      }).catch(() => {});
+      currentJobId = null;
+    }
+    if (currentDownloadBlobUrl) {
+      URL.revokeObjectURL(currentDownloadBlobUrl);
+      currentDownloadBlobUrl = null;
+    }
+    previewContainer.innerHTML = "";
+    currentFile = null;
+    setState("UPLOAD");
+  });
+
+  // Try again button
+  btnTryAgain.addEventListener("click", () => {
+    currentFile = null;
+    setState("UPLOAD");
+  });
+
+  // Start directly on upload state
+  setState("UPLOAD");
+</script>

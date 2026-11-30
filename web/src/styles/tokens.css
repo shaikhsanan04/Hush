@@ -1,0 +1,269 @@
+/**
+ * DESIGN TOKENS
+ * Source of truth: /web/DESIGN.md (Vercel Geist design system)
+ * All visual styles reference these CSS variables.
+ */
+
+:root {
+  /* ========================================================================
+     COLORS (Vercel Geist System)
+     ======================================================================== */
+  --color-primary: #171717;
+  --color-on-primary: #ffffff;
+  --color-ink: #171717;
+  --color-body: #4d4d4d;
+  --color-mute: #8f8f8f;
+  --color-faint: #a1a1a1;
+  --color-hairline: #ebebeb;
+  --color-hairline-soft: #f2f2f2;
+  --color-canvas: #fafafa;
+  --color-canvas-elevated: #ffffff;
+  
+  /* Accents & Signals */
+  --color-link: #0070f3;
+  --color-link-deep: #0761d1;
+  --color-link-soft: #d3e5ff;
+  --color-error: #ee0000;
+  --color-error-deep: #c50000;
+  --color-warning: #f5a623;
+  --color-warning-soft: #ffefcf;
+  
+  /* Vercel Mesh Gradient Stops */
+  --color-cyan: #50e3c2;
+  --color-blue: #007cf0;
+  --color-violet: #7928ca;
+  --color-pink: #ff0080;
+  --color-amber: #f9cb28;
+
+  /* ========================================================================
+     SPACING (Base unit: 4px)
+     Scale: 4 -> 8 -> 12 -> 16 -> 24 -> 32 -> 40 -> 64 -> 96 -> 128
+     ======================================================================== */
+  --spacing-xxs: 4px;
+  --spacing-xs: 8px;
+  --spacing-sm: 12px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+  --spacing-xl: 32px;
+  --spacing-2xl: 40px;
+  --spacing-3xl: 64px;
+  --spacing-4xl: 96px;
+  --spacing-section: 128px;
+
+  /* ========================================================================
+     BORDER RADIUS (Bimodal Vercel Geometry)
+     ======================================================================== */
+  --rounded-none: 0px;
+  --rounded-sm: 6px;
+  --rounded-md: 12px;
+  --rounded-lg: 16px;
+  --rounded-pill-category: 64px;
+  --rounded-pill: 100px;
+  --rounded-full: 9999px;
+
+  /* ========================================================================
+     ELEVATION & DEPTH (Whisper-soft)
+     ======================================================================== */
+  --shadow-level-0: none;
+  --shadow-level-1: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-level-2: 0 2px 4px rgba(0, 0, 0, 0.04), 0 8px 16px -4px rgba(0, 0, 0, 0.08);
+
+  /* ========================================================================
+     TYPOGRAPHY (Geist & Geist Mono)
+     ======================================================================== */
+  --font-family-sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-family-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Display XL */
+  --typography-display-xl-size: 48px;
+  --typography-display-xl-weight: 600;
+  --typography-display-xl-line-height: 48px;
+  --typography-display-xl-letter-spacing: -2.4px;
+
+  /* Heading LG */
+  --typography-heading-lg-size: 32px;
+  --typography-heading-lg-weight: 600;
+  --typography-heading-lg-line-height: 40px;
+  --typography-heading-lg-letter-spacing: -1.28px;
+
+  /* Heading MD */
+  --typography-heading-md-size: 20px;
+  --typography-heading-md-weight: 600;
+  --typography-heading-md-line-height: 28px;
+  --typography-heading-md-letter-spacing: -0.4px;
+
+  /* Label SM */
+  --typography-label-sm-size: 14px;
+  --typography-label-sm-weight: 500;
+  --typography-label-sm-line-height: 20px;
+  --typography-label-sm-letter-spacing: -0.28px;
+
+  /* Mono Eyebrow */
+  --typography-mono-eyebrow-size: 12px;
+  --typography-mono-eyebrow-weight: 500;
+  --typography-mono-eyebrow-line-height: 16px;
+  --typography-mono-eyebrow-letter-spacing: 0.04em;
+
+  /* Body LG */
+  --typography-body-lg-size: 16px;
+  --typography-body-lg-weight: 400;
+  --typography-body-lg-line-height: 24px;
+  --typography-body-lg-letter-spacing: 0;
+
+  /* Body MD */
+  --typography-body-md-size: 14px;
+  --typography-body-md-weight: 400;
+  --typography-body-md-line-height: 20px;
+  --typography-body-md-letter-spacing: 0;
+
+  /* Body SM */
+  --typography-body-sm-size: 12px;
+  --typography-body-sm-weight: 400;
+  --typography-body-sm-line-height: 16px;
+  --typography-body-sm-letter-spacing: 0;
+
+  /* Button LG */
+  --typography-button-lg-size: 16px;
+  --typography-button-lg-weight: 500;
+  --typography-button-lg-line-height: 20px;
+  --typography-button-lg-letter-spacing: 0;
+
+  /* Button MD */
+  --typography-button-md-size: 14px;
+  --typography-button-md-weight: 500;
+  --typography-button-md-line-height: 20px;
+  --typography-button-md-letter-spacing: 0;
+
+  /* Code */
+  --typography-code-size: 14px;
+  --typography-code-weight: 400;
+  --typography-code-line-height: 20px;
+  --typography-code-letter-spacing: 0;
+}
+
+/* ==========================================================================
+   GLOBAL BASE
+   ========================================================================== */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-family: var(--font-family-sans);
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  font-family: var(--font-family-sans);
+  font-size: var(--typography-body-md-size);
+  font-weight: var(--typography-body-md-weight);
+  line-height: var(--typography-body-md-line-height);
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  min-height: 100vh;
+}
+
+/* ==========================================================================
+   COMPONENT STYLES (Vercel Geist System)
+   ========================================================================== */
+
+/* Button Primary: Vercel black pill */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-family-sans);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+  border-radius: var(--rounded-pill);
+  padding: 10px 20px;
+  border: 1px solid var(--color-primary);
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: #000000;
+  border-color: #000000;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  transform: translateY(-1px);
+}
+
+.btn-primary:active {
+  transform: translateY(0);
+}
+
+.btn-primary:disabled {
+  background-color: var(--color-hairline);
+  border-color: var(--color-hairline);
+  color: var(--color-faint);
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Button Secondary: White outline pill */
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-family-sans);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  background-color: var(--color-canvas-elevated);
+  color: var(--color-ink);
+  border-radius: var(--rounded-pill);
+  padding: 10px 20px;
+  border: 1px solid var(--color-hairline);
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 150ms ease;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  border-color: var(--color-ink);
+}
+
+/* Text Button (Cancel, Start over, Try again) */
+.btn-text {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-family-sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  background-color: transparent;
+  color: var(--color-mute);
+  border: none;
+  border-radius: var(--rounded-sm);
+  padding: var(--spacing-xxs) var(--spacing-xs);
+  cursor: pointer;
+  text-decoration: none;
+  transition: color 150ms ease;
+}
+
+.btn-text:hover {
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-link);
+  outline-offset: 2px;
+}
+
+/* Tabular figures utility */
+.tabular-numbers {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}

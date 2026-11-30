@@ -1,0 +1,181 @@
+{
+  "timestamp": "2026-11-17 23:32:05",
+  "separation_model": "model_bs_roformer_ep_317_sdr_12.9755.ckpt",
+  "gating_settings": {
+    "min_duration_seconds": 0.35,
+    "bridge_gap_seconds": 0.25,
+    "pad_start_seconds": 0.12,
+    "pad_end_seconds": 0.15,
+    "crossfade_seconds": 0.08,
+    "comfort_blend": 0.035
+  },
+  "results": {
+    "podcast_intro": {
+      "instrumental": {
+        "options": [
+          "instrumental"
+        ],
+        "status": "completed",
+        "elapsed_seconds": 138.14,
+        "output_file": "podcast_intro_remove_instrumental.wav",
+        "duration_seconds": 8.672,
+        "peak_amplitude": 0.8414,
+        "rms_amplitude": 0.0587,
+        "file_size_bytes": 1529750,
+        "speech_region_rms": 0.0805,
+        "music_region_rms": 0.0
+      },
+      "vocals": {
+        "options": [
+          "vocals"
+        ],
+        "status": "completed",
+        "elapsed_seconds": 143.88,
+        "output_file": "podcast_intro_remove_vocals.wav",
+        "duration_seconds": 8.672,
+        "peak_amplitude": 0.8416,
+        "rms_amplitude": 0.109,
+        "file_size_bytes": 1529750,
+        "speech_region_rms": 0.1028,
+        "music_region_rms": 0.1248
+      },
+      "instrumental+vocals": {
+        "options": [
+          "instrumental",
+          "vocals"
+        ],
+        "status": "completed",
+        "elapsed_seconds": 137.22,
+        "output_file": "podcast_intro_remove_instrumental+vocals.wav",
+        "duration_seconds": 8.672,
+        "peak_amplitude": 0.8414,
+        "rms_amplitude": 0.0606,
+        "file_size_bytes": 1529750,
+        "speech_region_rms": 0.0831,
+        "music_region_rms": 0.0
+      }
+    },
+    "song_only": {
+      "instrumental": {
+        "options": [
+          "instrumental"
+        ],
+        "status": "completed",
+        "elapsed_seconds": 123.09,
+        "output_file": "song_only_remove_instrumental.wav",
+        "duration_seconds": 8.0,
+        "peak_amplitude": 0.2749,
+        "rms_amplitude": 0.1183,
+        "file_size_bytes": 1411278,
+        "speech_region_rms": 0.1205
+      },
+      "vocals": {
+        "options": [
+          "vocals"
+        ],
+        "status": "completed",
+        "elapsed_seconds": 126.03,
+        "output_file": "song_only_remove_vocals.wav",
+        "duration_seconds": 8.0,
+        "peak_amplitude": 0.5821,
+        "rms_amplitude": 0.1278,
+        "file_size_bytes": 1411278,
+        "speech_region_rms": 0.1246
+      },
+      "instrumental+vocals": {
+        "options": [
+          "instrumental",
+          "vocals"
+        ],
+        "status": "silent_no_audio_left",
+        "elapsed_seconds": 127.51,
+        "output_file": null,
+        "notice": "Nothing was left after removing the music (expected for song_only with both removed)."
+      }
+    },
+    "speech_music": {
+      "instrumental": {
+        "options": [
+          "instrumental"
+        ],
+        "status": "completed",
+        "elapsed_seconds": 55.08,
+        "output_file": "speech_music_remove_instrumental.wav",
+        "duration_seconds": 3.907,
+        "peak_amplitude": 0.8416,
+        "rms_amplitude": 0.0973,
+        "file_size_bytes": 689218,
+        "speech_region_rms": 0.0992
+      },
+      "vocals": {
+        "options": [
+          "vocals"
+        ],
+        "status": "completed",
+        "elapsed_seconds": 58.25,
+        "output_file": "speech_music_remove_vocals.wav",
+        "duration_seconds": 3.907,
+        "peak_amplitude": 0.8419,
+        "rms_amplitude": 0.1024,
+        "file_size_bytes": 689218,
+        "speech_region_rms": 0.1039
+      },
+      "instrumental+vocals": {
+        "options": [
+          "instrumental",
+          "vocals"
+        ],
+        "status": "completed",
+        "elapsed_seconds": 58.49,
+        "output_file": "speech_music_remove_instrumental+vocals.wav",
+        "duration_seconds": 3.907,
+        "peak_amplitude": 0.8416,
+        "rms_amplitude": 0.0973,
+        "file_size_bytes": 689218,
+        "speech_region_rms": 0.0992
+      }
+    },
+    "speech_over_song": {
+      "instrumental": {
+        "options": [
+          "instrumental"
+        ],
+        "status": "completed",
+        "elapsed_seconds": 29.93,
+        "output_file": "speech_over_song_remove_instrumental.wav",
+        "duration_seconds": 3.162,
+        "peak_amplitude": 0.841,
+        "rms_amplitude": 0.0993,
+        "file_size_bytes": 557774,
+        "speech_region_rms": 0.1016
+      },
+      "vocals": {
+        "options": [
+          "vocals"
+        ],
+        "status": "completed",
+        "elapsed_seconds": 30.14,
+        "output_file": "speech_over_song_remove_vocals.wav",
+        "duration_seconds": 3.162,
+        "peak_amplitude": 0.7611,
+        "rms_amplitude": 0.1116,
+        "file_size_bytes": 557774,
+        "speech_region_rms": 0.1137
+      },
+      "instrumental+vocals": {
+        "options": [
+          "instrumental",
+          "vocals"
+        ],
+        "status": "completed",
+        "elapsed_seconds": 29.08,
+        "output_file": "speech_over_song_remove_instrumental+vocals.wav",
+        "duration_seconds": 3.162,
+        "peak_amplitude": 0.841,
+        "rms_amplitude": 0.0993,
+        "file_size_bytes": 557774,
+        "speech_region_rms": 0.1017
+      }
+    }
+  }
+}

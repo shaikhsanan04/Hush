@@ -1,0 +1,17 @@
+{
+  "name": "cleanaudio-web",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "start": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/node": "^11.1.13",
+    "astro": "^7.3.8",
+    "typescript": "^7.0.2"
+  }
+}
